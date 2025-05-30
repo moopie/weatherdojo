@@ -2,10 +2,12 @@ package batch
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"time"
+	"weatherdojo/src/context"
 )
 
 type BatchPreview struct {
@@ -59,32 +61,23 @@ func GetBatches() []BatchPreview {
 	return result
 }
 
-func GetBatchData(batches []BatchPreview) Batch {
-	// This function would typically fetch batch data from a database or an API
-	url := os.Getenv("SERVICE_URL")
-
-	for _, batch := range batches {
-		res, err := http.Get(fmt.Sprintf("%s/batches/%s", url, batch.BatchId))
-		if err != nil {
-			panic(err)
-		}
-		defer res.Body.Close()
-
-		// TODO: Add retry logic here
-		if res.StatusCode != http.StatusOK {
-			panic("Failed to fetch batch data: " + res.Status)
-		}
-
-		var result Batch
-		err = json.NewDecoder(res.Body).Decode(&result)
-		if err != nil {
-			panic("Failed to decode response: " + err.Error())
-		}
-
-		fmt.Println("response: ", result)
-
-		return result
+func GetBatchDataByIdAndPage(batchId string, page int) (Batch, error) {
+	context := context.Instance()
+	url := context.GetServiceUrl()
+	res, err := http.Get(fmt.Sprintf("%s/batches/%s?page=%d", url, batchId, page))
+	if err != nil {
+		return Batch{}, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		return Batch{}, errors.New("Failed to fetch batch data: " + res.Status)
 	}
 
-	return Batch{}
+	var result Batch
+	err = json.NewDecoder(res.Body).Decode(&result)
+	if err != nil {
+		return Batch{}, err
+	}
+
+	return result, nil
 }
