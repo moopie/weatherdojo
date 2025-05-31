@@ -4,26 +4,19 @@ import (
 	"fmt"
 	"log"
 
-	"weatherdojo/src/batch"
 	"weatherdojo/src/context"
+	"weatherdojo/src/worker"
 
 	"github.com/joho/godotenv"
 )
 
 func main() {
 	// load env
-	err := godotenv.Load("../.env")
-	if err != nil {
-		log.Fatal("Couldn't load the .env file, trying to load it from the current directory")
-	}
+	godotenv.Load("../.env")
 	// Fallback to basic godotenv because the first time seems to not work but
 	// if I don't have it the program crashes
 	// I should investgate this later
-	err = godotenv.Load()
-	if err == nil {
-		log.Fatal("Couldn't find the .env file, did you create it?\n")
-	}
-
+	godotenv.Load()
 	context := context.Instance()
 
 	if !context.Healthcheck() {
@@ -32,12 +25,9 @@ func main() {
 
 	fmt.Println("Service URL: ", context.GetPostgresConnectionString())
 
-	// TODO: Use async here
-	batches := batch.GetBatches()
+	w := worker.CreateWorker()
 
-	data := batch.GetBatchData(batches)
-
-	fmt.Println("Batches: ", data)
+	w.Start()
 
 	return
 }

@@ -2,6 +2,8 @@ BUILD_DIR=build
 BIN_NAME=weatherdojo
 ENTRY_POINT=./src/main.go
 
+.PHONY: build
+
 all: build
 
 build:

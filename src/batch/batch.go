@@ -37,28 +37,28 @@ type BatchData struct {
 	PrecipitationRate float64 `json:"precipitation_rate"`
 }
 
-func GetBatches() []BatchPreview {
+func GetBatches() ([]BatchPreview, error) {
 	// This function would typically fetch batches from a database or an API
 	url := os.Getenv("SERVICE_URL")
 	res, err := http.Get(url + "/batches")
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		panic("Failed to fetch batches: " + res.Status)
+		return nil, errors.New("Failed to fetch batches: " + res.Status)
 	}
 
 	var result []BatchPreview
 	err = json.NewDecoder(res.Body).Decode(&result)
 	if err != nil {
-		panic("Failed to decode response: " + err.Error())
+		return nil, err
 	}
 
 	fmt.Println("response: ", result)
 
-	return result
+	return result, nil
 }
 
 func GetBatchDataByIdAndPage(batchId string, page int) (Batch, error) {
