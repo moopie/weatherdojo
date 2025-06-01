@@ -4,41 +4,23 @@ import (
 	"log"
 	"time"
 	"weatherdojo/src/batch"
+	"weatherdojo/src/models"
 )
 
 type WorkerService struct {
-	CurrentBatchId string
-	CurrentPage    int
-	Batches        []Batch
-}
-
-type Batch struct {
-	BatchId    string
-	Count      int
-	TotalPages int
-	Page       int
-	TotalItems int
-	Data       []BatchData
-}
-
-// Horrible name but we're working here with what was given
-type BatchData struct {
-	Latitude          float64
-	Longitude         float64
-	Temperature       float64
-	Humidity          float64
-	PrecipitationRate float64
+	Runtime *models.Runtime
+	Batches []models.Batch
 }
 
 func CreateWorker() *WorkerService {
+	// TODO: Initialize the worker with data from the db
 	return &WorkerService{
-		CurrentBatchId: "",
-		CurrentPage:    0,
-		Batches:        []Batch{},
+		Runtime: models.NewRuntime(),
+		Batches: []models.Batch{},
 	}
 }
 
-func (worker *WorkerService) findBatchById(batchId string) *Batch {
+func (worker *WorkerService) findBatchById(batchId string) *models.Batch {
 	for _, batch := range worker.Batches {
 		if batch.BatchId == batchId {
 			return &batch
@@ -54,26 +36,26 @@ func (worker *WorkerService) Start() {
 
 	for _, batchPreview := range batches {
 		batchId := batchPreview.BatchId
-		worker.CurrentBatchId = batchId
+		worker.Runtime.UpdateCurrentBatchId(batchId)
 
 		log.Printf("Processing batch: %s ", batchId)
 
 		// First get metadatq
-		currentBatch := worker.RetryGetPage(worker.CurrentPage)
+		currentBatch := worker.retryGetPage()
 
 		log.Println("Processing batch:", batchId, "with", currentBatch.Metadata.TotalPages, "pages")
 
-		b := Batch{
+		b := models.Batch{
 			BatchId:    batchId,
 			Count:      currentBatch.Metadata.Count,
 			TotalPages: currentBatch.Metadata.TotalPages,
-			Data: 	 make([]BatchData, currentBatch.Metadata.TotalItems),
+			Data: 	 make([]models.BatchItem, currentBatch.Metadata.TotalItems),
 		}
 
 		repeat:
 		log.Println("Processing page:", currentBatch.Metadata.Page, "with", len(currentBatch.Data), "items")
 		for _, data := range currentBatch.Data {
-			b.Data = append(b.Data, BatchData{
+			b.Data = append(b.Data, models.BatchItem{
 				Latitude:          data.Latitude,
 				Longitude:         data.Longitude,
 				Temperature:       data.Temperature,
@@ -83,8 +65,8 @@ func (worker *WorkerService) Start() {
 		}
 
 		if currentBatch.Metadata.Page < currentBatch.Metadata.TotalPages {
-			worker.CurrentPage += 1
-			currentBatch = worker.RetryGetPage(worker.CurrentPage)
+			worker.Runtime.CurrentPage += 1
+			currentBatch = worker.retryGetPage()
 			log.Println("Processing page:", currentBatch.Metadata.Page, "with", len(currentBatch.Data), "items")
 			goto repeat
 		}
@@ -93,14 +75,18 @@ func (worker *WorkerService) Start() {
 	}
 }
 
-func (worker *WorkerService) RetryGetPage(page int) *batch.Batch {
-	retry:
-	currentBatch, err := batch.GetBatchDataByIdAndPage(worker.CurrentBatchId, page)
+func (worker *WorkerService) retryGetPage() *batch.Batch {
+	if worker.Runtime.CurrentBatchId == nil {
+		// This should never happen, but if it does, we need to handle it gracefully
+		panic("CurrentBatchId is nil, cannot get batch data")
+	}
+retry:
+	currentBatch, err := batch.GetBatchDataByIdAndPage(*worker.Runtime.CurrentBatchId, worker.Runtime.CurrentPage)
 	if err != nil {
 		log.Println("Error getting batch data:", err)
 		log.Println("Retrying in 350ms...")
 		time.Sleep(350 * time.Millisecond)
 		goto retry
 	}
-	return &currentBatch
+	return currentBatch
 }

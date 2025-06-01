@@ -61,23 +61,24 @@ func GetBatches() ([]BatchPreview, error) {
 	return result, nil
 }
 
-func GetBatchDataByIdAndPage(batchId string, page int) (Batch, error) {
+func GetBatchDataByIdAndPage(batchId string, page int) (*Batch, error) {
 	context := context.Instance()
 	url := context.GetServiceUrl()
 	res, err := http.Get(fmt.Sprintf("%s/batches/%s?page=%d", url, batchId, page))
 	if err != nil {
-		return Batch{}, err
+		return nil, err
 	}
 	defer res.Body.Close()
+
 	if res.StatusCode != http.StatusOK {
-		return Batch{}, errors.New("Failed to fetch batch data: " + res.Status)
+		return nil, errors.New("Failed to fetch batch data: " + res.Status)
 	}
 
 	var result Batch
 	err = json.NewDecoder(res.Body).Decode(&result)
 	if err != nil {
-		return Batch{}, err
+		return nil, err
 	}
 
-	return result, nil
+	return &result, nil
 }

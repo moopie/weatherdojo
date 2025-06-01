@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"log"
 
 	"weatherdojo/src/context"
@@ -15,15 +14,15 @@ func main() {
 	godotenv.Load("../.env")
 	// Fallback to basic godotenv because the first time seems to not work but
 	// if I don't have it the program crashes
-	// I should investgate this later
+	// I should investigate this later
 	godotenv.Load()
 	context := context.Instance()
 
 	if !context.Healthcheck() {
-		log.Fatal("Service context healthcheck failed. Please check your environment variables.")
+		panic("Service context healthcheck failed. Please check your environment variables.")
 	}
 
-	fmt.Println("Service URL: ", context.GetPostgresConnectionString())
+	log.Println("Database URL: ", context.GetPostgresConnectionString())
 
 	w := worker.CreateWorker()
 
