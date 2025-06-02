@@ -71,6 +71,17 @@ func (worker *WorkerService) Start() {
 		repeat:
 		currentBatch := worker.retryGetPage()
 
+		if worker.Runtime.CurrentPage == 0 {
+			// New runtime, update the batch metadata
+			db.UpdateBatch(&models.Batch{
+				BatchId:      batchId,
+				ForecastTime: batchPreview.ForecastTime,
+				Count:        currentBatch.Metadata.Count,
+				TotalPages:   currentBatch.Metadata.TotalPages,
+				TotalItems:   currentBatch.Metadata.TotalItems,
+			})
+		}
+
 		if worker.Runtime.TotalPages == 0 {
 			worker.Runtime.TotalPages = currentBatch.Metadata.TotalPages
 		}
@@ -87,7 +98,10 @@ func (worker *WorkerService) Start() {
 			})
 		}
 
-		db.InsertBatchItems(b.Data)
+		err = db.InsertBatchItems(b.Data)
+		if err != nil {
+			log.Fatal("Error inserting batch items:", err)
+		}
 
 		_, err = db.UpdateRuntime(worker.Runtime, batchId)
 		if err != nil {
@@ -113,6 +127,9 @@ func (worker *WorkerService) retryGetPage() *batch.Batch {
 retry:
 	currentBatch, err := batch.GetBatchDataByIdAndPage(*worker.Runtime.CurrentBatchId, worker.Runtime.CurrentPage)
 	if err != nil {
+		if err.Error() == "404 Not Found" {
+			log.Fatal("Batch data not found for ID: ", *worker.Runtime.CurrentBatchId, " and page: ", worker.Runtime.CurrentPage)
+		}
 		log.Println("Error getting batch data:", err)
 		log.Println("Retrying in 350ms...")
 		time.Sleep(350 * time.Millisecond)

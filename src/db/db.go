@@ -129,8 +129,9 @@ func GetBatchById(batchId string) (*models.Batch, error) {
 func UpdateBatch(batch *models.Batch) error {
 	db := connectDb()
 
-	// Update the batch
-	if err := db.Save(batch).Error; err != nil {
+	// Update the batch metadata
+	if err := db.Model(&models.Batch{}).Where("batch_id = ?", batch.BatchId).Updates(batch).Error
+	err != nil {
 		return err
 	}
 
@@ -152,7 +153,7 @@ func InsertBatchItems(batchItems []models.BatchItem) error {
 	db := connectDb()
 
 	// Insert the batch item
-	if err := db.Create(&batchItems).Error; err != nil {
+	if err := db.CreateInBatches(&batchItems, 500).Error; err != nil {
 		return err
 	}
 

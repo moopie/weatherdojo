@@ -15,7 +15,6 @@ type Batch struct {
 
 // Horrible name but we're working here with what was given
 type BatchItem struct {
-	Id                string `gorm:"primaryKey;index"`
 	BatchId           string `gorm:"index"`
 	Latitude          float64
 	Longitude         float64
