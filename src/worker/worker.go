@@ -70,6 +70,9 @@ func (worker *WorkerService) Start() {
 		// First get metadatq
 		repeat:
 		currentBatch := worker.retryGetPage()
+		if currentBatch == nil {
+			continue
+		}
 
 		if worker.Runtime.CurrentPage == 0 {
 			// New runtime, update the batch metadata
@@ -129,6 +132,7 @@ retry:
 	if err != nil {
 		if err.Error() == "404 Not Found" {
 			log.Fatal("Batch data not found for ID: ", *worker.Runtime.CurrentBatchId, " and page: ", worker.Runtime.CurrentPage)
+			return nil
 		}
 		log.Println("Error getting batch data:", err)
 		log.Println("Retrying in 350ms...")
