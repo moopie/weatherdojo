@@ -4,6 +4,7 @@ import (
 	"log"
 	"time"
 	"weatherdojo/src/batch"
+	"weatherdojo/src/db"
 	"weatherdojo/src/models"
 )
 
@@ -13,9 +14,14 @@ type WorkerService struct {
 }
 
 func CreateWorker() *WorkerService {
-	// TODO: Initialize the worker with data from the db
+	runtime, err := db.CreateOrFindRuntime()
+	if err != nil {
+		log.Fatal("Error creating or finding runtime:", err)
+		panic("Unreachable error: " + err.Error())
+	}
+
 	return &WorkerService{
-		Runtime: models.NewRuntime(),
+		Runtime: runtime,
 		Batches: []models.Batch{},
 	}
 }
@@ -33,29 +39,46 @@ func (worker *WorkerService) Start() {
 	log.Println("Starting worker...")
 
 	batches, _ := batch.GetBatches()
+	log.Println("Got", len(batches), "batches")
+	bPreview := make([]models.BatchPreview, len(batches))
+	for i, bprev := range batches {
+		bPreview[i] = models.BatchPreview{
+			BatchId:      bprev.BatchId,
+			ForecastTime: bprev.ForecastTime,
+		}
+	}
 
-	for _, batchPreview := range batches {
+	for _, batchPreview := range bPreview {
 		batchId := batchPreview.BatchId
 		worker.Runtime.UpdateCurrentBatchId(batchId)
+		runtime, err := db.UpdateRuntime(worker.Runtime, batchId)
+		if err != nil {
+			log.Fatal("Error updating runtime with batch ID:", batchId, "Error:", err)
+			panic("Unreachable error: " + err.Error())
+		}
+		worker.Runtime = runtime
 
 		log.Printf("Processing batch: %s ", batchId)
 
-		// First get metadatq
-		currentBatch := worker.retryGetPage()
-
-		log.Println("Processing batch:", batchId, "with", currentBatch.Metadata.TotalPages, "pages")
-
-		b := models.Batch{
-			BatchId:    batchId,
-			Count:      currentBatch.Metadata.Count,
-			TotalPages: currentBatch.Metadata.TotalPages,
-			Data: 	 make([]models.BatchItem, currentBatch.Metadata.TotalItems),
+		var b *models.Batch
+		b, err = db.GetBatchById(batchId)
+		if err != nil {
+			log.Fatal("Error getting batch by ID:", err)
+			panic("Unreachable error: " + err.Error())
 		}
 
+		// First get metadatq
 		repeat:
+		currentBatch := worker.retryGetPage()
+
+		if worker.Runtime.TotalPages == 0 {
+			worker.Runtime.TotalPages = currentBatch.Metadata.TotalPages
+		}
+
 		log.Println("Processing page:", currentBatch.Metadata.Page, "with", len(currentBatch.Data), "items")
 		for _, data := range currentBatch.Data {
 			b.Data = append(b.Data, models.BatchItem{
+				BatchId:           batchId,
 				Latitude:          data.Latitude,
 				Longitude:         data.Longitude,
 				Temperature:       data.Temperature,
@@ -64,20 +87,27 @@ func (worker *WorkerService) Start() {
 			})
 		}
 
+		db.InsertBatchItems(b.Data)
+
+		_, err = db.UpdateRuntime(worker.Runtime, batchId)
+		if err != nil {
+			log.Fatal("Error updating runtime", worker.Runtime.CurrentBatchId, "with current page:", worker.Runtime.CurrentPage, "Error:", err)
+		}
+
 		if currentBatch.Metadata.Page < currentBatch.Metadata.TotalPages {
 			worker.Runtime.CurrentPage += 1
-			currentBatch = worker.retryGetPage()
-			log.Println("Processing page:", currentBatch.Metadata.Page, "with", len(currentBatch.Data), "items")
 			goto repeat
 		}
 
-		worker.Batches = append(worker.Batches, b)
+		worker.Batches = append(worker.Batches, *b)
 	}
 }
 
 func (worker *WorkerService) retryGetPage() *batch.Batch {
+
 	if worker.Runtime.CurrentBatchId == nil {
 		// This should never happen, but if it does, we need to handle it gracefully
+		log.Fatal("CurrentBatchId is nil, cannot get batch data")
 		panic("CurrentBatchId is nil, cannot get batch data")
 	}
 retry:

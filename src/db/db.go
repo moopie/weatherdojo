@@ -1,6 +1,7 @@
 package db
 
 import (
+	"log"
 	"weatherdojo/src/context"
 	"weatherdojo/src/models"
 
@@ -38,22 +39,120 @@ func InitDb() {
 	}
 }
 
-func InsertBatch(batch models.Batch) (error) {
+func CreateOrFindRuntime() (*models.Runtime, error) {
 	db := connectDb()
 
-	// Insert the batch
-	if err := db.Create(&batch).Error; err != nil {
+	var runtime models.Runtime
+	// Try to find the runtime
+	if err := db.First(&runtime).Error; err != nil {
+		if err.Error() == "record not found" {
+			// If not found, create a new one
+			runtime = models.Runtime{
+				CurrentBatchId: nil, // No batch ID initially
+				CurrentPage:    0,  // Start at page 0
+			}
+			if err := db.Create(&runtime).Error; err != nil {
+				return nil, err
+			}
+		} else {
+			return nil, err
+		}
+	}
+
+	return &runtime, nil
+}
+
+func UpdateRuntime(runtime *models.Runtime, batchId string) (*models.Runtime, error) {
+	db := connectDb()
+
+	// Get first runtime record
+	var dbRuntime models.Runtime
+	if err := db.FirstOrCreate(&dbRuntime, models.Runtime {
+		CurrentBatchId: runtime.CurrentBatchId,
+		CurrentPage:    0,
+		TotalPages: 0,
+	}).Error; err != nil {
+		return nil, err
+	}
+
+	dbRuntime.CurrentBatchId = &batchId
+	dbRuntime.CurrentPage = runtime.CurrentPage
+	dbRuntime.TotalPages = runtime.TotalPages
+
+	err := db.Model(&models.Runtime{}).Where("current_batch_id = ?", dbRuntime.CurrentBatchId).Updates(dbRuntime).Error
+	if err != nil {
+		return nil, err
+	}
+
+	return &dbRuntime, nil
+}
+
+func InsertOrUpdateBatchPreviews(batches []models.BatchPreview) error {
+	db := connectDb()
+	batchList := make([]models.Batch, len(batches))
+
+	for i, batch := range batches {
+		var dbBatch models.Batch
+		log.Println("Inserting or updating batch preview:", batch.BatchId)
+		err := db.FirstOrCreate(&dbBatch, "batch_id = ?", batch.BatchId).Error
+		if err != nil {
+			return err
+		}
+		batchList[i] = dbBatch
+	}
+
+	return nil
+}
+
+func GetBatchById(batchId string) (*models.Batch, error) {
+	db := connectDb()
+
+	var batch models.Batch
+	// Find the batch by ID
+	if err := db.First(&batch, "batch_id = ?", batchId).Error; err != nil {
+		if err.Error() == "record not found" {
+			batch = models.Batch{
+				BatchId:      batchId,
+			}
+			err = db.Create(&batch).Error
+			if err != nil {
+				return nil, err
+			}
+		} else {
+		return nil, err
+		}
+	}
+
+	return &batch, nil
+}
+
+func UpdateBatch(batch *models.Batch) error {
+	db := connectDb()
+
+	// Update the batch
+	if err := db.Save(batch).Error; err != nil {
 		return err
 	}
 
 	return nil
 }
 
-func InsertBatchItem(batchItem models.BatchItem) error {
+func InsertBatch(batch *models.Batch) error {
+	db := connectDb()
+
+	// Insert the batch
+	if err := db.Create(batch).Error; err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func InsertBatchItems(batchItems []models.BatchItem) error {
 	db := connectDb()
 
 	// Insert the batch item
-	if err := db.Create(&batchItem).Error; err != nil {
+	if err := db.Create(&batchItems).Error; err != nil {
 		return err
 	}
 

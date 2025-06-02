@@ -4,6 +4,7 @@ import (
 	"log"
 
 	"weatherdojo/src/context"
+	"weatherdojo/src/db"
 	"weatherdojo/src/worker"
 
 	"github.com/joho/godotenv"
@@ -21,6 +22,8 @@ func main() {
 	if !context.Healthcheck() {
 		panic("Service context healthcheck failed. Please check your environment variables.")
 	}
+
+	db.InitDb()
 
 	log.Println("Database URL: ", context.GetPostgresConnectionString())
 
