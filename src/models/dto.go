@@ -5,10 +5,10 @@ import (
 )
 
 type WeatherData struct {
-	ForecastTime time.Time `json:"forecast_time"`
-	Temperature float64   `json:"temperature"`
-	PrecipitationRate float64 `json:"precipitation_rate"`
-	Humidity float64 `json:"humidity"`
+	ForecastTime      time.Time `json:"forecast_time"`
+	Temperature       float64   `json:"temperature"`
+	PrecipitationRate float64   `json:"precipitation_rate"`
+	Humidity          float64   `json:"humidity"`
 }
 
 type WeatherSummary struct {
@@ -18,7 +18,7 @@ type WeatherSummary struct {
 }
 
 type WeatherSummaryItem struct {
-	Temperature float64 `json:"temperature"`
-	Humidity    float64 `json:"humidity"`
+	Temperature       float64 `json:"temperature"`
+	Humidity          float64 `json:"humidity"`
 	PrecipitationRate float64 `json:"precipitation_rate"`
 }

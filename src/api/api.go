@@ -1,8 +1,8 @@
 package api
 
 import (
-	"strconv"
 	"net/http"
+	"strconv"
 	"weatherdojo/src/db"
 
 	"github.com/gin-gonic/gin"
@@ -82,4 +82,3 @@ func Listen(port string) {
 
 	r.Run(":" + port)
 }
-
