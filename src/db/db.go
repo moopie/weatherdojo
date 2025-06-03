@@ -2,6 +2,7 @@ package db
 
 import (
 	"log"
+	"time"
 	"weatherdojo/src/context"
 	"weatherdojo/src/models"
 
@@ -49,7 +50,7 @@ func CreateOrFindRuntime() (*models.Runtime, error) {
 			// If not found, create a new one
 			runtime = models.Runtime{
 				CurrentBatchId: nil, // No batch ID initially
-				CurrentPage:    0,  // Start at page 0
+				CurrentPage:    0,   // Start at page 0
 			}
 			if err := db.Create(&runtime).Error; err != nil {
 				return nil, err
@@ -62,15 +63,43 @@ func CreateOrFindRuntime() (*models.Runtime, error) {
 	return &runtime, nil
 }
 
+func CreateRuntime(batchId string, forecastTime time.Time) (*models.Runtime, error) {
+	db := connectDb()
+
+	// Create a new runtime with the given batch ID and forecast time
+	runtime := models.Runtime{
+		CurrentBatchId: &batchId,
+		CurrentPage:    0, // Start
+		Status:         models.StatusPending,
+	}
+
+	if err := db.Create(&runtime).Error; err != nil {
+		return nil, err
+	}
+	return &runtime, nil
+}
+
+func GetRuntime(batchId string) (*models.Runtime, error) {
+	db := connectDb()
+
+	var runtime models.Runtime
+	// Find the runtime by batch ID
+	if err := db.First(&runtime, "current_batch_id = ?", batchId).Error; err != nil {
+		return nil, err
+	}
+
+	return &runtime, nil
+}
+
 func UpdateRuntime(runtime *models.Runtime, batchId string) (*models.Runtime, error) {
 	db := connectDb()
 
 	// Get first runtime record
 	var dbRuntime models.Runtime
-	if err := db.FirstOrCreate(&dbRuntime, models.Runtime {
+	if err := db.FirstOrCreate(&dbRuntime, models.Runtime{
 		CurrentBatchId: runtime.CurrentBatchId,
 		CurrentPage:    0,
-		TotalPages: 0,
+		TotalPages:     0,
 	}).Error; err != nil {
 		return nil, err
 	}
@@ -78,6 +107,10 @@ func UpdateRuntime(runtime *models.Runtime, batchId string) (*models.Runtime, er
 	dbRuntime.CurrentBatchId = &batchId
 	dbRuntime.CurrentPage = runtime.CurrentPage
 	dbRuntime.TotalPages = runtime.TotalPages
+	dbRuntime.StartTime = runtime.StartTime
+	dbRuntime.EndTime = runtime.EndTime
+	dbRuntime.Status = runtime.Status
+	dbRuntime.ForecastTime = runtime.ForecastTime
 
 	err := db.Model(&models.Runtime{}).Where("current_batch_id = ?", dbRuntime.CurrentBatchId).Updates(dbRuntime).Error
 	if err != nil {
@@ -108,19 +141,11 @@ func GetBatchById(batchId string) (*models.Batch, error) {
 	db := connectDb()
 
 	var batch models.Batch
-	// Find the batch by ID
-	if err := db.First(&batch, "batch_id = ?", batchId).Error; err != nil {
-		if err.Error() == "record not found" {
-			batch = models.Batch{
-				BatchId:      batchId,
-			}
-			err = db.Create(&batch).Error
-			if err != nil {
-				return nil, err
-			}
-		} else {
+
+	if err := db.Where("batch_id = ?", batchId).FirstOrCreate(&batch, &models.Batch{
+		BatchId: batchId,
+	}).Error; err != nil {
 		return nil, err
-		}
 	}
 
 	return &batch, nil
@@ -130,8 +155,7 @@ func UpdateBatch(batch *models.Batch) error {
 	db := connectDb()
 
 	// Update the batch metadata
-	if err := db.Model(&models.Batch{}).Where("batch_id = ?", batch.BatchId).Updates(batch).Error
-	err != nil {
+	if err := db.Model(&models.Batch{}).Where("batch_id = ?", batch.BatchId).Updates(batch).Error; err != nil {
 		return err
 	}
 

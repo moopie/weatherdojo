@@ -14,14 +14,8 @@ type WorkerService struct {
 }
 
 func CreateWorker() *WorkerService {
-	runtime, err := db.CreateOrFindRuntime()
-	if err != nil {
-		log.Fatal("Error creating or finding runtime:", err)
-		panic("Unreachable error: " + err.Error())
-	}
-
 	return &WorkerService{
-		Runtime: runtime,
+		Runtime: nil,
 		Batches: []models.Batch{},
 	}
 }
@@ -42,16 +36,19 @@ func (worker *WorkerService) Start() {
 	log.Println("Got", len(batches), "batches")
 	bPreview := make([]models.BatchPreview, len(batches))
 	for i, bprev := range batches {
-		bPreview[i] = models.BatchPreview{
+		pre := models.BatchPreview{
 			BatchId:      bprev.BatchId,
 			ForecastTime: bprev.ForecastTime,
 		}
+
+		bPreview[i] = pre
+
+		db.CreateRuntime(bprev.BatchId, bprev.ForecastTime)
 	}
 
 	for _, batchPreview := range bPreview {
 		batchId := batchPreview.BatchId
-		worker.Runtime.UpdateCurrentBatchId(batchId)
-		runtime, err := db.UpdateRuntime(worker.Runtime, batchId)
+		runtime, err := db.GetRuntime(batchId)
 		if err != nil {
 			log.Fatal("Error updating runtime with batch ID:", batchId, "Error:", err)
 			panic("Unreachable error: " + err.Error())
@@ -68,9 +65,14 @@ func (worker *WorkerService) Start() {
 		}
 
 		// First get metadatq
-		repeat:
+	repeat:
+		if worker.Runtime.Status != models.StatusPending && worker.Runtime.Status != models.StatusInProgress {
+			log.Println("Runtime status is", worker.Runtime.Status, ", skipping batch:", batchId)
+			continue
+		}
 		currentBatch := worker.retryGetPage()
 		if currentBatch == nil {
+			worker.Runtime.Status = models.StatusFailed
 			continue
 		}
 
@@ -83,11 +85,21 @@ func (worker *WorkerService) Start() {
 				TotalPages:   currentBatch.Metadata.TotalPages,
 				TotalItems:   currentBatch.Metadata.TotalItems,
 			})
+
+			worker.Runtime.CurrentBatchId = &batchId
+			worker.Runtime.CurrentPage = currentBatch.Metadata.Page
+			worker.Runtime.TotalPages = currentBatch.Metadata.TotalPages
+			worker.Runtime.StartTime = func() *time.Time { t := time.Now(); return &t }()
+			worker.Runtime.Status = models.StatusInProgress
+			worker.Runtime.ForecastTime = &batchPreview.ForecastTime
+
+			db.UpdateRuntime(worker.Runtime, batchId)
 		}
 
 		if worker.Runtime.TotalPages == 0 {
 			worker.Runtime.TotalPages = currentBatch.Metadata.TotalPages
 		}
+
 
 		log.Println("Processing page:", currentBatch.Metadata.Page, "with", len(currentBatch.Data), "items")
 		for _, data := range currentBatch.Data {
@@ -114,9 +126,17 @@ func (worker *WorkerService) Start() {
 		if currentBatch.Metadata.Page < currentBatch.Metadata.TotalPages {
 			worker.Runtime.CurrentPage += 1
 			goto repeat
+		} else {
+			worker.Runtime.EndTime = func() *time.Time { t := time.Now(); return &t }()
+			worker.Runtime.Status = models.StatusCompleted
+			_, err = db.UpdateRuntime(worker.Runtime, batchId)
+			if err != nil {
+				log.Fatal("Error updating runtime", worker.Runtime.CurrentBatchId, "with current page:", worker.Runtime.CurrentPage, "Error:", err)
+			}
 		}
 
 		worker.Batches = append(worker.Batches, *b)
+		log.Println("Batch", batchId, "processed successfully.")
 	}
 }
 
