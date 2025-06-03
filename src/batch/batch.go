@@ -71,7 +71,7 @@ func GetBatchDataByIdAndPage(batchId string, page int) (*Batch, error) {
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		return nil, errors.New("Failed to fetch batch data: " + res.Status)
+		return nil, errors.New(res.Status)
 	}
 
 	var result Batch

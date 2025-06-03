@@ -1,8 +1,14 @@
 package api
 
-import "github.com/gin-gonic/gin"
+import (
+	"net/http"
+	"encoding/json"
+	"weatherdojo/src/db"
 
-func listen(port string) {
+	"github.com/gin-gonic/gin"
+)
+
+func Listen(port string) {
 	r := gin.Default()
 
 	r.GET("/", func(c *gin.Context) {
@@ -27,10 +33,16 @@ func listen(port string) {
 	})
 
 	r.GET("/batches/", func(c *gin.Context) {
-		c.JSON(200, gin.H{
-			"message": "TODO",
-			"status":  "success",
-		})
+		runtimes, err := db.GetAllRuntimes()
+		if err != nil {
+			c.JSON(500, gin.H{
+				"message": "Error fetching runtimes",
+				"status":  "error",
+			})
+		}
+
+		jsonBytes, err := json.Marshal(runtimes)
+		c.JSON(http.StatusOK, jsonBytes)
 	})
 
 	r.Run(":" + port)

@@ -73,6 +73,7 @@ func (worker *WorkerService) Start() {
 		currentBatch := worker.retryGetPage()
 		if currentBatch == nil {
 			worker.Runtime.Status = models.StatusFailed
+			db.UpdateRuntime(worker.Runtime, batchId)
 			continue
 		}
 

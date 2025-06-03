@@ -91,6 +91,15 @@ func GetRuntime(batchId string) (*models.Runtime, error) {
 	return &runtime, nil
 }
 
+func GetAllRuntimes() ([]models.Runtime, error) {
+	db := connectDb()
+	var runtimes []models.Runtime
+	if err := db.Find(&runtimes).Error; err != nil {
+		return nil, err
+	}
+	return runtimes, nil
+}
+
 func UpdateRuntime(runtime *models.Runtime, batchId string) (*models.Runtime, error) {
 	db := connectDb()
 

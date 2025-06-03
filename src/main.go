@@ -5,6 +5,7 @@ import (
 
 	"weatherdojo/src/context"
 	"weatherdojo/src/db"
+	"weatherdojo/src/api"
 	"weatherdojo/src/worker"
 
 	"github.com/joho/godotenv"
@@ -29,7 +30,8 @@ func main() {
 
 	w := worker.CreateWorker()
 
-	w.Start()
+	go w.Start()
+	api.Listen("8080")
 
 	return
 }
