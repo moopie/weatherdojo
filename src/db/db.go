@@ -66,6 +66,7 @@ func CreateOrFindRuntime() (*models.Runtime, error) {
 func CreateRuntime(batchId string, forecastTime time.Time) (*models.Runtime, error) {
 	db := connectDb()
 
+	var dbRuntime models.Runtime
 	// Create a new runtime with the given batch ID and forecast time
 	runtime := models.Runtime{
 		CurrentBatchId: &batchId,
@@ -73,10 +74,10 @@ func CreateRuntime(batchId string, forecastTime time.Time) (*models.Runtime, err
 		Status:         models.StatusPending,
 	}
 
-	if err := db.Create(&runtime).Error; err != nil {
+	if err := db.Where("current_batch_id = ?", batchId).FirstOrCreate(&dbRuntime, runtime).Error; err != nil {
 		return nil, err
 	}
-	return &runtime, nil
+	return &dbRuntime, nil
 }
 
 func GetRuntime(batchId string) (*models.Runtime, error) {

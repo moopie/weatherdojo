@@ -2,7 +2,6 @@ package api
 
 import (
 	"net/http"
-	"encoding/json"
 	"weatherdojo/src/db"
 
 	"github.com/gin-gonic/gin"
@@ -41,8 +40,7 @@ func Listen(port string) {
 			})
 		}
 
-		jsonBytes, err := json.Marshal(runtimes)
-		c.JSON(http.StatusOK, jsonBytes)
+		c.JSON(http.StatusOK, runtimes)
 	})
 
 	r.Run(":" + port)
