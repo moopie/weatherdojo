@@ -101,7 +101,6 @@ func (worker *WorkerService) Start() {
 			worker.Runtime.TotalPages = currentBatch.Metadata.TotalPages
 		}
 
-
 		log.Println("Processing page:", currentBatch.Metadata.Page, "with", len(currentBatch.Data), "items")
 		for _, data := range currentBatch.Data {
 			b.Data = append(b.Data, models.BatchItem{
@@ -111,6 +110,7 @@ func (worker *WorkerService) Start() {
 				Temperature:       data.Temperature,
 				Humidity:          data.Humidity,
 				PrecipitationRate: data.PrecipitationRate,
+				ForecastTime:      &batchPreview.ForecastTime,
 			})
 		}
 

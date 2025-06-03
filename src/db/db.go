@@ -193,3 +193,69 @@ func InsertBatchItems(batchItems []models.BatchItem) error {
 
 	return nil
 }
+
+func GetWeatherData(lan, lat float64) ([]models.WeatherData, error) {
+	db := connectDb()
+
+	var items []models.BatchItem
+	if err := db.Where("latitude = ? AND longitude = ?", lat, lan).Find(&items).Error; err != nil {
+		return nil, err
+	}
+
+	var weatherData []models.WeatherData
+	for _, item := range items {
+		weatherData = append(weatherData, models.WeatherData{
+			ForecastTime:      *item.ForecastTime,
+			Temperature:       item.Temperature,
+			Humidity:          item.Humidity,
+			PrecipitationRate: item.PrecipitationRate,
+		})
+	}
+	return weatherData, nil
+}
+
+func GetWeatherSummary(lan, lat float64) (models.WeatherSummary, error) {
+	db := connectDb()
+
+	var items []models.BatchItem
+	if err := db.Where("latitude = ? AND longitude = ?", lat, lan).Find(&items).Error; err != nil {
+		return models.WeatherSummary{}, err
+	}
+	var min, max, avg models.WeatherSummaryItem
+	if len(items) == 0 {
+		return models.WeatherSummary{}, nil // No data available
+	}
+	for _, item := range items {
+		if item.Temperature < min.Temperature || min.Temperature == 0 {
+			min.Temperature = item.Temperature
+		}
+		if item.Humidity < min.Humidity || min.Humidity == 0 {
+			min.Humidity = item.Humidity
+		}
+		if item.PrecipitationRate < min.PrecipitationRate || min.PrecipitationRate == 0 {
+			min.PrecipitationRate = item.PrecipitationRate
+		}
+
+		if item.Temperature > max.Temperature {
+			max.Temperature = item.Temperature
+		}
+		if item.Humidity > max.Humidity {
+			max.Humidity = item.Humidity
+		}
+		if item.PrecipitationRate > max.PrecipitationRate {
+			max.PrecipitationRate = item.PrecipitationRate
+		}
+
+		avg.Temperature += item.Temperature
+		avg.Humidity += item.Humidity
+		avg.PrecipitationRate += item.PrecipitationRate
+	}
+	avg.Temperature /= float64(len(items))
+	avg.Humidity /= float64(len(items))
+	avg.PrecipitationRate /= float64(len(items))
+	return models.WeatherSummary{
+		Min: min,
+		Max: max,
+		Avg: avg,
+	}, nil
+}
